@@ -60,15 +60,17 @@ A policy containing any of the following is skipped as a whole, with the reason 
 * physical devices (`@dev`) in `dest_addr` - shunt has no output interface selector
 * URLs in `src_addr` or `dest_addr` - fetch the list outside shunt and use `dst_file` or `domain_file`
 * `interface 'tor'` and `xray_*` - for xray, write a `tproxy` policy by hand
+* `interface 'mwan4_strategy_<name>'` (pbr 1.2.4) - mwan4 balances or fails over there; for failover, rebuild it as an ordered `list interface` with `track_ip` (shunt 0.4.0), load balancing has no shunt equivalent
 * policies without any source or destination selector - pbr rejects them
 * `chain 'forward'` or `chain 'output'` - shunt has no chain selector, the policy would match forwarded and router traffic alike
 * entries shunt would reject itself: malformed addresses, ports outside 1-65535, ranges that run backwards
 
-Also reported, globally: enabled `dns_policy` and `include` sections, `icmp_interface`, and non-zero `<iface>_dscp` options. None of them has a shunt equivalent.
+Also reported, globally: enabled `dns_policy` and `include` sections, files in `/etc/pbr.d` (pbr 1.2.4 runs them without an `include` section), `icmp_interface`, and non-zero `<iface>_dscp` options. None of them has a shunt equivalent.
 
 ## Notes
 
 * shunt routes IPv4 and IPv6 alike. If pbr had `ipv6_enabled '0'`, policies selecting by `src_mac`, `src_dev` or domain now steer IPv6 traffic as well - check that their interface carries IPv6, otherwise that traffic is lost in the tunnel.
 * pbr's default `prerouting` chain never touched the router's own traffic. shunt applies address and domain policies in `output` too, so a policy without a client selector now also covers traffic the router itself generates.
 * Disabled pbr policies are migrated with `enabled '0'` and marked `(disabled)` in the report.
+* With mwan4 configured, pbr 1.2.4 steers policies through mwan4's marks, and mwan4 tracks the interfaces. shunt does not use mwan4, so the report reminds you to set `track_ip` (shunt 0.3.0) if the policy interfaces should keep a health check.
 * pbr and shunt can run side by side during the move - their marks, rule priorities and tables do not overlap, and where both match pbr wins. Retire pbr once everything is verified, e.g. with `shunt check`.

@@ -47,6 +47,7 @@ export LC_ALL
 set -f
 
 rc=0
+routed=''
 names=' '
 pcount=0
 snoop=' '
@@ -165,6 +166,8 @@ migrate_policy() {
 	ignore) action='bypass' ;;
 	tor) _skip "interface 'tor' (DNS/port redirect to tor) has no shunt equivalent" ;;
 	xray_*) _skip "interface '$iface' - use a shunt tproxy policy with the xray tproxy port by hand" ;;
+	# pbr 1.2.4 hands such a policy to mwan4, which balances or fails over
+	mwan4_strategy_*) _skip "interface '$iface' is a mwan4 strategy - for failover, list its interfaces in order as 'list interface' and set track_ip by hand (shunt 0.4.0); load balancing has no shunt equivalent" ;;
 	esac
 
 	[ -z "${src_addr}${src_port}${dest_addr}${dest_port}" ] && _skip "no source or destination selector - pbr rejects it"
@@ -263,6 +266,7 @@ migrate_policy() {
 	} >>"$pol"
 
 	note "ok:   policy '$name'${dis} -> '$sname'"
+	[ "$action" = 'route' ] && routed=1
 }
 
 skip_section() {
@@ -274,6 +278,21 @@ skip_section() {
 config_foreach migrate_policy policy
 config_foreach skip_section dns_policy 'dns_policy' 1
 config_foreach skip_section include 'include (user file)' 0
+
+# pbr 1.2.4 also runs every file in /etc/pbr.d, with or without an include
+# section
+if [ -d /etc/pbr.d ]; then
+	ls -A /etc/pbr.d 2>/dev/null | while IFS= read -r f; do
+		[ -f "/etc/pbr.d/$f" ] && printf '%s\n' "$f"
+	done >"$tmp"
+	while IFS= read -r f; do
+		warn "skip: user file '/etc/pbr.d/$f' has no shunt equivalent"
+	done <"$tmp"
+fi
+
+# with mwan4, pbr steered through its marks, and mwan4 tracked the interfaces
+[ -n "$routed" ] && [ -f "${UCI_CONFIG_DIR:-/etc/config}/mwan4" ] &&
+	note "note: mwan4 is configured - shunt does not use it; to keep a health check on the policy interfaces, set track_ip (shunt 0.3.0)"
 
 # written last, a policy may have added a device to observe
 {
