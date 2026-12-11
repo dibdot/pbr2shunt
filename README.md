@@ -2,7 +2,7 @@
 
 `pbr2shunt.sh` reads an existing `pbr` configuration and writes an equivalent `shunt` configuration. It is a one-shot helper for moving over, not part of the shunt package. pbr's config and a running shunt are never touched: the result goes to stdout or to a file of your choice, and everything that could not be carried over is reported on stderr.
 
-The result needs shunt 0.2.0 or later: device selectors (`src_dev`) and policies that select by port alone do not exist in earlier versions.
+The result needs shunt 0.2.0 or later: device selectors (`src_dev`) and policies that select by port alone do not exist in earlier versions. A policy migrated from `src_port` needs shunt 0.5.0 for `sport`.
 
 ## Usage
 
@@ -45,6 +45,7 @@ The script needs `/lib/functions.sh` and `/sbin/uci`, so it runs on OpenWrt (bus
 | `dest_addr` addresses / CIDRs | `list dst` |
 | `dest_addr` domains | `list domain` - with `resolver_set 'dnsmasq.nftset'` as `name` plus `*.name`, because dnsmasq includes subdomains; with `none` as `name` only, matching pbr's one-shot resolve |
 | `dest_port` | `list dport`, also on its own - a policy with nothing but ports selects that traffic from every client |
+| `src_port` | `list sport`, with a note: shunt decides on a connection's first packet, so this selects connections opened from that port; the replies of a server behind a port forward need `inbound` on the uplink's policy instead (shunt 0.5.0) |
 | `proto` `tcp` / `udp` | `list proto`; `auto` / `all` are dropped |
 
 Policy order is kept. Both pbr and shunt stop at the first matching policy, so precedence carries over unchanged. `keep_local` stays at its default: pbr already consults `main` with `suppress_prefixlength` ahead of its policy rules.
@@ -53,7 +54,6 @@ Policy order is kept. Both pbr and shunt stop at the first matching policy, so p
 
 A policy containing any of the following is skipped as a whole, with the reason in the report - dropping just the offending part would silently widen or change what the policy matches:
 
-* `src_port` - shunt has no source port selector
 * negation (`!...`) - shunt has none; express the exception as a `bypass` policy above it
 * `proto` other than tcp / udp (`icmp`, ...)
 * hostnames in `src_addr` - use the client's address or `src_mac`

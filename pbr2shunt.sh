@@ -137,7 +137,7 @@ done
 migrate_policy() {
 	local sec="$1" name enabled iface proto chain src_addr src_port dest_addr dest_port
 	local e p skip='' action='route' sname dis=''
-	local src='' mac='' dev='' dst='' dom='' ports='' protos=''
+	local src='' mac='' dev='' dst='' dom='' ports='' sports='' protos=''
 
 	pcount=$((pcount + 1))
 	config_get name "$sec" name "Untitled"
@@ -171,9 +171,7 @@ migrate_policy() {
 	esac
 
 	[ -z "${src_addr}${src_port}${dest_addr}${dest_port}" ] && _skip "no source or destination selector - pbr rejects it"
-	[ -n "$src_port" ] && _skip "src_port '$src_port' - shunt has no source port selector"
-
-	case "$src_addr $dest_addr $dest_port" in
+	case "$src_addr $src_port $dest_addr $dest_port" in
 	'!'* | *' !'*) _skip "negated selector - shunt has no negation, express the exception as a bypass policy above it" ;;
 	esac
 
@@ -221,6 +219,11 @@ migrate_policy() {
 		is_port "$e" && ports="$ports $e" || _skip "dest_port '$e' - expected 1-65535 or a range"
 	done
 
+	for e in $src_port; do
+		case "$e" in '!'*) continue ;; esac
+		is_port "$e" && sports="$sports $e" || _skip "src_port '$e' - expected 1-65535 or a range"
+	done
+
 	for p in $proto; do
 		case "$p" in
 		auto | all) ;;
@@ -235,6 +238,9 @@ migrate_policy() {
 	esac
 
 	[ -n "$skip" ] && return 0
+
+	# pbr matches every packet, shunt the first packet of a connection
+	[ -n "$sports" ] && note "note: policy '$name': src_port carried over as sport - it selects connections opened from that port; for the replies of a server behind a port forward, set inbound on the uplink's policy instead (shunt 0.5.0)"
 
 	# shunt learns domains from the DNS answers it observes, so a device
 	# selected for a domain policy has to be observed as well
@@ -260,6 +266,7 @@ migrate_policy() {
 		for e in $mac; do printf '\tlist src_mac %s\n' "$(q "$e")"; done
 		for e in $(printf '%s\n' $dev | awk '!s[$0]++'); do printf '\tlist src_dev %s\n' "$(q "$e")"; done
 		for e in $protos; do printf '\tlist proto %s\n' "$(q "$e")"; done
+		for e in $sports; do printf '\tlist sport %s\n' "$(q "$e")"; done
 		for e in $ports; do printf '\tlist dport %s\n' "$(q "$e")"; done
 		for e in $dst; do printf '\tlist dst %s\n' "$(q "$e")"; done
 		for e in $(printf '%s\n' $dom | awk '!s[$0]++'); do printf '\tlist domain %s\n' "$(q "$e")"; done
