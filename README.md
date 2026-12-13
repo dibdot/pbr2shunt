@@ -74,3 +74,9 @@ Also reported, globally: enabled `dns_policy` and `include` sections, files in `
 * Disabled pbr policies are migrated with `enabled '0'` and marked `(disabled)` in the report.
 * With mwan4 configured, pbr 1.2.4 steers policies through mwan4's marks, and mwan4 tracks the interfaces. shunt does not use mwan4, so the report reminds you to set `track_ip` (shunt 0.3.0) if the policy interfaces should keep a health check.
 * pbr and shunt can run side by side during the move - their marks, rule priorities and tables do not overlap, and where both match pbr wins. Retire pbr once everything is verified, e.g. with `shunt check`.
+
+## License
+
+Copyright (c) 2026 Dirk Brenken <dev@brenken.org>
+
+pbr2shunt is free software, licensed under the GNU General Public License v3.0 or later (`GPL-3.0-or-later`). See [LICENSE](LICENSE) for the full text.
